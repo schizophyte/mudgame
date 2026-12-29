@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>어둠의 연대기 - 카드 턴제 RPG</title>
+<style>
+  :root {
+    --bg: #0d0d12;
+    --panel: #16161f;
+    --border: #2c2c3a;
+    --text: #ece8df;
+    --muted: #8c8899;
+    --accent: #d9b066;
+    --danger: #e05d5d;
+    --good: #63c778;
+    --rare: #c091e8;
+    --gold: #f2c94c;
+    --blue: #6bb5ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #07070a; color: var(--text);
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex; justify-content: center; overflow: hidden;
+  }
+  .phone-frame {
+    width: 100%; max-width: 420px; height: 100dvh;
+    display: flex; flex-direction: column;
+    background: var(--bg);
+    border-left: 1px solid #1f1f2b; border-right: 1px solid #1f1f2b;
+    position: relative;
+  }
+  .flash-overlay {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 999;
+    transition: opacity 0.14s ease;
+  }
+  .flash-overlay.red { background: rgba(224, 65, 65, 0.3); opacity: 1; }
+  .flash-overlay.gold { background: rgba(242, 201, 76, 0.28); opacity: 1; }
+  .flash-overlay.blue { background: rgba(107, 181, 255, 0.25); opacity: 1; }
+  .flash-overlay.green { background: rgba(99, 199, 120, 0.24); opacity: 1; }
+
+  .top-area { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  header {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .title { font-size: 15px; font-weight: 800; color: var(--accent); }
+  .chapter-badge { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .header-btns { display: flex; gap: 4px; }
+  .mini-btn {
+    background: #232330; color: var(--text); border: 1px solid #39394d;
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer;
+  }
+  .stats-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; text-align: center;
+  }
+  .stats-strip span { color: var(--muted); display: block; font-size: 10px; }
+  .stats-strip strong { font-size: 13px; }
+  .equip-strip {
+    display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding: 0 2px;
+  }
+  .equip-strip b { color: var(--text); font-weight: 600; }
+
+  .stage {
+    flex: 1; min-height: 0; margin: 6px 12px;
+    background:
+      radial-gradient(circle at 50% 34%, rgba(217,176,102,0.12) 0%, transparent 48%),
+      linear-gradient(180deg, #10101a 0%, #171726 56%, #201d28 100%);
+    border: 2px solid var(--border); border-radius: 14px;
+    position: relative; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 12px; overflow: hidden;
+  }
+  .stage-floor {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 42%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.68) 100%);
+    border-top: 2px solid rgba(217,176,102,0.2); pointer-events: none;
+  }
+
+  .enemy-hud {
+    width: 100%; z-index: 4; opacity: 0; transform: translateY(-6px); transition: 0.2s; flex-shrink: 0;
+  }
+  .enemy-hud.active { opacity: 1; transform: translateY(0); }
+  .enemy-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .enemy-name { font-size: 14px; font-weight: 800; color: #f6eedc; }
+  .boss-tag {
+    font-size: 9px; background: #a62c2c; color: #fff; padding: 2px 5px; border-radius: 4px; margin-left: 5px;
+  }
+  .enemy-meta { font-size: 11px; color: var(--muted); }
+
+  .hp-bar-bg {
+    width: 100%; height: 14px; background: #08080c; border-radius: 8px;
+    overflow: hidden; position: relative; border: 1px solid #353548;
+  }
+  .hp-bar-fill { height: 100%; width: 100%; transition: width 0.2s ease; }
+  .hp-bar-fill.player { background: linear-gradient(90deg, #3ea355, #63c778); }
+  .hp-bar-fill.player.mid { background: linear-gradient(90deg, #cc8a28, #f2be4c); }
+  .hp-bar-fill.player.low { background: linear-gradient(90deg, #b83636, #e86354); }
+  .hp-bar-fill.enemy { background: linear-gradient(90deg, #b83636, #e86354); }
+  .hp-bar-text {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000;
+  }
+
+  .arena {
+    flex: 1; min-height: 0; position: relative; z-index: 2; width: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  }
+  .enemy-slot {
+    position: relative; width: 136px; height: 136px; margin-top: 2px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .hero-slot {
+    position: relative; width: 160px; height: 142px; margin-bottom: -6px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .unit {
+    width: 100%; height: 100%;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    filter: drop-shadow(0 10px 8px rgba(0,0,0,0.7));
+    transition: transform 0.14s ease;
+  }
+  .hero-canvas { width: 140px; height: 140px; position: relative; z-index: 6; }
+  .enemy-idle { animation: bobEnemy 2.2s ease-in-out infinite; }
+  .hero-idle { animation: bobHero 2.0s ease-in-out infinite; }
+  @keyframes bobEnemy { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes bobHero { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  .hit-shake { animation: hitShake 0.22s ease !important; }
+  .enemy-lunge { transform: translateY(24px) scale(1.14) !important; }
+  .hero-lunge { transform: translateY(-20px) scale(1.08) !important; }
+  @keyframes hitShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    50% { transform: translateX(10px); }
+    75% { transform: translateX(-6px); }
+  }
+
+  .sword-layer {
+    position: absolute; left: 52%; top: 8%; width: 92px; height: 92px;
+    pointer-events: none; z-index: 4; transform-origin: 12% 88%;
+    transform: rotate(-32deg) translate(-8px, 6px);
+    image-rendering: pixelated;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.75));
+  }
+  .sword-layer.swing { z-index: 20; animation: swordSwing 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  @keyframes swordSwing {
+    0%   { transform: rotate(-10deg) translate(-8px, 6px); }
+    38%  { transform: rotate(-96deg) translate(10px, -22px) scale(1.14); }
+    100% { transform: rotate(-32deg) translate(-8px, 6px); }
+  }
+
+  .slash-fx {
+    position: absolute; left: 50%; top: 50%; width: 165px; height: 165px;
+    transform: translate(-50%, -50%) rotate(-30deg) scale(0.5);
+    pointer-events: none; z-index: 22; opacity: 0;
+  }
+  .slash-fx.play { animation: slashSweep 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .slash-fx.heavy-mode svg path.core { stroke: #fff7c2; }
+  .slash-fx.heavy-mode svg path.glow { stroke: #ffd447; }
+  @keyframes slashSweep {
+    0%   { opacity: 0; transform: translate(-65%, -35%) rotate(-40deg) scale(0.55); }
+    35%  { opacity: 1; transform: translate(-50%, -52%) rotate(-28deg) scale(1.1); }
+    100% { opacity: 0; transform: translate(-38%, -66%) rotate(-20deg) scale(1.22); }
+  }
+
+  .status-banner {
+    z-index: 5; min-height: 24px; font-size: 12px; font-weight: 700; color: var(--accent);
+    text-align: center; padding: 4px 10px; flex-shrink: 0;
+    background: rgba(10,10,16,0.72); border: 1px solid rgba(255,255,255,0.09); border-radius: 999px;
+  }
+  .status-banner.danger { color: #ff8a8a; border-color: rgba(224,93,93,0.45); }
+  .status-banner.good { color: #8ee8a0; border-color: rgba(99,199,120,0.45); }
+  .status-banner.rare { color: #e2beff; border-color: rgba(192,145,232,0.55); }
+
+  .float-text {
+    position: absolute; left: 50%; transform: translate(-50%, 0); font-size: 24px; font-weight: 900;
+    pointer-events: none; z-index: 25; text-shadow: 0 3px 0 #000, 0 0 8px rgba(0,0,0,0.85);
+    animation: floatUp 0.85s ease-out forwards; white-space: nowrap;
+  }
+  .float-text.dmg { color: #fff; }
+  .float-text.heavy { color: #ffd447; font-size: 30px; }
+  .float-text.guard { color: #9ed0ff; font-size: 24px; }
+  .float-text.dodge { color: #b7ffca; font-size: 27px; }
+  .float-text.heal { color: #8cf2a3; font-size: 27px; }
+  .float-text.enemy-dmg { color: #ff6b6b; }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+    20% { transform: translate(-50%, -18px) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); }
+  }
+
+  .bottom-dock {
+    padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 7px;
+    background: #12121a; border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .gauge-box { display: flex; align-items: center; gap: 6px; }
+  .hp-label { font-size: 11px; font-weight: 800; color: var(--good); width: 42px; flex-shrink: 0; }
+
+  .card-tray {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    height: 76px;
+  }
+  .card-btn {
+    background: #1e1e2b;
+    border: 1.5px solid #3c3c52;
+    border-radius: 10px;
+    color: var(--text);
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+  }
+  .card-btn:active { transform: scale(0.96); }
+  .card-btn:disabled { opacity: 0.35; cursor: default; }
+  .card-btn .c-icon { font-size: 20px; line-height: 1; }
+  .card-btn .c-name { font-size: 12px; font-weight: 800; }
+  .card-btn .c-desc { font-size: 9px; color: var(--muted); }
+  .card-btn.atk { border-color: var(--danger); background: #291b20; }
+  .card-btn.heavy { border-color: var(--gold); background: #2c2414; }
+  .card-btn.def { border-color: var(--blue); background: #182330; }
+  .card-btn.dodge { border-color: var(--good); background: #182920; }
+  .card-btn.potion { border-color: #7ae59b; background: #152b22; }
+  .card-btn.empty { border-style: dashed; border-color: #2c2c3c; background: #14141c; color: var(--muted); }
+
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  button.act-btn {
+    height: 44px;
+    background: #232330; color: var(--text);
+    border: 1px solid #3f3f54; border-radius: 10px; padding: 0 4px;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  }
+  button.act-btn:active { transform: scale(0.97); }
+  button.act-btn:disabled { opacity: 0.42; cursor: default; }
+  button.act-btn.primary { border-color: var(--accent); color: var(--accent); background: #26221b; }
+  button.act-btn.next-ch { border-color: var(--rare); color: #e4c2ff; background: #231c2e; }
+  button.act-btn.deck-btn { border-color: var(--blue); color: #b8dcff; background: #18222e; }
+
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 72dvh;
+    background: #171722; border-top: 2px solid var(--accent); border-radius: 16px 16px 0 0;
+    padding: 12px 14px 18px; z-index: 500; overflow-y: auto;
+    transform: translateY(100%); transition: transform 0.2s ease;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .sheet-title { font-size: 15px; font-weight: 800; color: var(--accent); }
+  .tab-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab-btn {
+    flex: 1; padding: 8px; background: #20202e; color: var(--muted);
+    border: 1px solid #35354a; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: #2c271d; color: var(--accent); border-color: var(--accent); }
+  .loot-banner {
+    background: rgba(192, 145, 232, 0.14); border: 1px solid rgba(192, 145, 232, 0.45);
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-size: 12px; color: #ecd9ff;
+  }
+  .item-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 9px 0; border-bottom: 1px solid #282838; font-size: 12px;
+  }
+  .item-row:last-child { border-bottom: none; }
+  .item-row button {
+    background: #282838; color: var(--text); border: 1px solid #484861;
+    border-radius: 6px; padding: 7px 11px; font-size: 11px; font-weight: 700; flex-shrink: 0; cursor: pointer;
+  }
+  .item-row button:disabled { opacity: 0.4; }
+  .deck-summary {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px;
+  }
+  .deck-box {
+    background: #20202d; border: 1px solid #323246; border-radius: 8px; padding: 8px 10px;
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  }
+  .deck-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .deck-chip {
+    background: #222230; border: 1px solid #38384e; border-radius: 6px;
+    padding: 4px 8px; font-size: 11px; font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="flash-overlay" id="flashOverlay"></div>
+
+  <div class="top-area">
+    <header>
+      <div>
+        <div class="title">어둠의 연대기</div>
+        <div class="chapter-badge" id="chapterInfo">1장: 어두운 숲 (0/3)</div>
+      </div>
+      <div class="header-btns">
+        <button class="mini-btn" id="bgmToggle" onclick="toggleBgm()">BGM OFF</button>
+        <button class="mini-btn" id="soundToggle" onclick="toggleSound()">SFX ON</button>
+        <button class="mini-btn" onclick="resetGame()">리셋</button>
+      </div>
+    </header>
+    <div class="stats-strip" id="statsBar"></div>
+    <div class="equip-strip" id="equipBar"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="stage-floor"></div>
+
+    <div class="enemy-hud" id="enemyHud">
+      <div class="enemy-top">
+        <div>
+          <span class="enemy-name" id="enemyName">-</span>
+          <span class="boss-tag" id="bossTag" style="display:none;">BOSS</span>
+        </div>
+        <div class="enemy-meta" id="enemyMeta">-</div>
+      </div>
+      <div class="hp-bar-bg">
+        <div class="hp-bar-fill enemy" id="enemyHpFill"></div>
+        <div class="hp-bar-text" id="enemyHpText">0 / 0</div>
+      </div>
+    </div>
+
+    <div class="arena">
+      <div class="enemy-slot" id="enemySlot" style="visibility:hidden;">
+        <canvas id="enemyCanvas" width="48" height="48" class="unit enemy-idle"></canvas>
+        <img id="enemyImg" class="unit enemy-idle" style="display:none;" alt="" />
+        <div class="slash-fx" id="slashFx">
+          <svg viewBox="0 0 180 180" width="165" height="165">
+            <path class="glow" d="M 22 146 Q 92 78 164 24" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" opacity="0.35"/>
+            <path class="core" d="M 16 154 Q 95 82 170 18" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+            <path class="core" d="M 46 156 Q 108 104 166 56" fill="none" stroke="#e8f4ff" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="hero-slot">
+        <canvas id="heroCanvas" width="48" height="48" class="unit hero-canvas hero-idle"></canvas>
+        <canvas id="swordCanvas" width="32" height="32" class="sword-layer"></canvas>
+      </div>
+    </div>
+
+    <div class="status-banner" id="statusBanner">탐색을 눌러 모험을 시작하세요</div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="gauge-box">
+      <div class="hp-label">❤️ HP</div>
+      <div class="hp-bar-bg">
+        <div class="hp-bar-fill player" id="playerHpFill"></div>
+        <div class="hp-bar-text" id="playerHpText">65 / 65</div>
+      </div>
+    </div>
+
+    <div class="card-tray" id="cardTray"></div>
+
+    <div class="actions">
+      <button class="act-btn primary" id="slot1Btn">탐색</button>
+      <button class="act-btn" id="slot2Btn">상점</button>
+      <button class="act-btn" id="invBtn" onclick="openInventory()">🎒 가방</button>
+      <button class="act-btn deck-btn" id="deckBtn" onclick="openDeckSheet()">📚 덱</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="invSheet">
+    <div class="sheet-head">
+      <div class="sheet-title">🎒 가방</div>
+      <button class="mini-btn" onclick="closeSheets()">닫기</button>
+    </div>
+    <div id="invList"></div>
+  </div>
+
+  <div class="sheet" id="deckSheet">
+    <div class="sheet-head">
+      <div class="sheet-title">📚 남은 덱 보기</div>
+      <button class="mini-btn" onclick="closeSheets()">닫기</button>
+    </div>
+    <div id="deckContent"></div>
+  </div>
+
+  <div class="sheet" id="shopSheet">
+    <div class="sheet-head">
+      <div class="sheet-title">🛒 방랑 상인 (<span id="shopGoldText">0G</span>)</div>
+      <button class="mini-btn" onclick="closeSheets()">닫기</button>
+    </div>
+    <div class="loot-banner" id="shopLootBanner" style="display:none;"></div>
+    <div class="tab-row">
+      <button class="tab-btn active" id="tabBuy" onclick="setShopTab('buy')">구매</button>
+      <button class="tab-btn" id="tabSell" onclick="setShopTab('sell')">판매</button>
+    </div>
+    <div id="shopList"></div>
+  </div>
+</div>
+
+<script>
+const CARD_DEFS = {
+  atk:    { id: 'atk',    icon: '⚔️', name: '공격',   cls: 'atk',    desc: '일반 피해' },
+  def:    { id: 'def',    icon: '🛡️', name: '방어',   cls: 'def',    desc: '피해 1/5만' },
+  heavy:  { id: 'heavy',  icon: '💥', name: '강공격', cls: 'heavy',  desc: '1.8배 피해' },
+  dodge:  { id: 'dodge',  icon: '💨', name: '회피',   cls: 'dodge',  desc: '피해 0' },
+  potion: { id: 'potion', icon: '🧪', name: '물약',   cls: 'potion', desc: '완전 회복' }
+};
+
+function buildBaseDeck() {
+  return [
+    'atk','atk','atk',
+    'def','def','def',
+    'heavy','heavy',
+    'dodge','dodge',
+    'potion','potion'
+  ];
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+let soundEnabled = true, bgmEnabled = false, bgmTimer = null, bgmStep = 0, audioCtx = null, noiseBuffer = null;
+const BGM_NOTES = [
+  220,0,261.63,329.63,392,329.63,261.63,0, 196,0,246.94,293.66,392,293.66,246.94,0,
+  174.61,0,220,261.63,349.23,261.63,220,0, 164.81,0,196,246.94,329.63,246.94,196,164.81
+];
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx?.state === 'suspended') audioCtx.resume();
+  if (audioCtx && !noiseBuffer) {
+    const len = audioCtx.sampleRate * 0.25;
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return audioCtx;
+}
+function playBgmNote(freq) {
+  if (!bgmEnabled || !freq) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime, osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+  g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.03, now + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0008, now + 0.23);
+  osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.24);
+}
+function toggleBgm() {
+  bgmEnabled = !bgmEnabled;
+  document.getElementById('bgmToggle').textContent = bgmEnabled ? 'BGM ON' : 'BGM OFF';
+  if (bgmEnabled) {
+    getAudioCtx(); bgmStep = 0; playBgmNote(BGM_NOTES[0]); bgmStep++;
+    bgmTimer = setInterval(() => { playBgmNote(BGM_NOTES[bgmStep % BGM_NOTES.length]); bgmStep++; }, 250);
+  } else { clearInterval(bgmTimer); bgmTimer = null; }
+}
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggle').textContent = soundEnabled ? 'SFX ON' : 'SFX OFF';
+}
+function playHeavyImpact(f0, f1, dur, peak, noiseVol = 0.14, cutoff = 560) {
+  if (!soundEnabled) return;
+  const ctx = getAudioCtx(); if (!ctx) return;
+  const now = ctx.currentTime, osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+  g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(peak, now + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + dur + 0.02);
+  if (noiseBuffer && noiseVol > 0) {
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer;
+    const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.setValueAtTime(cutoff, now);
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(noiseVol, now); ng.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.85);
+    n.connect(flt); flt.connect(ng); ng.connect(ctx.destination); n.start(now); n.stop(now + dur);
+  }
+}
+function sfxSlash(isHeavy = false) { playHeavyImpact(isHeavy ? 520 : 380, 90, 0.16, isHeavy ? 0.28 : 0.18, 0.22, 2400); }
+function sfxHit(isPlayer) { playHeavyImpact(isPlayer ? 185 : 140, 42, 0.18, isPlayer ? 0.28 : 0.34, 0.16, 620); }
+function sfxGuard() { playHeavyImpact(520, 260, 0.12, 0.2, 0.08, 1200); }
+function sfxVictory() { playHeavyImpact(120, 42, 0.38, 0.3, 0.1, 350); }
+
+function createPixelBuffer(size = 48) { return Array.from({ length: size }, () => Array(size).fill(null)); }
+function shadeHex(hex, factor) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = v => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${((1<<24)+(c((n>>16)&255)*factor<<16)+(c((n>>8)&255)*factor<<8)+c(n&255)*factor).toString(16).slice(1)}`;
+}
+function fillEllipse(buf, cx, cy, rx, ry, base) {
+  const s = buf.length;
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx*dx + dy*dy;
+    if (d <= 1) buf[y][x] = dx + dy < -0.55 ? shadeHex(base, 1.28) : d > 0.72 ? shadeHex(base, 0.62) : base;
+  }
+}
+function addOutline(buf, out = '#0c0b12') {
+  const s = buf.length, copy = buf.map(r => r.slice()), dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    if (!copy[y][x] && dirs.some(([ox,oy]) => copy[y+oy]?.[x+ox])) buf[y][x] = out;
+  }
+}
+
+function drawHeroBackSprite(armorId) {
+  const canvas = document.getElementById('heroCanvas'), ctx = canvas.getContext('2d'), buf = createPixelBuffer(48);
+  fillEllipse(buf, 24, 44, 15, 3, '#08080c');
+  const capeColor = armorId?.includes('knight') ? '#9e2a2b' : armorId?.includes('plate') ? '#355070' : '#3a5a4a';
+  const armorColor = armorId?.includes('knight') ? '#c9a252' : armorId?.includes('plate') ? '#8fa1b5' : '#768696';
+  for (let y = 22; y <= 42; y++) {
+    const span = 8 + Math.floor((y - 22) * 0.44);
+    for (let x = 24 - span; x <= 24 + span; x++) {
+      const fold = (x === 19 || x === 29) ? 0.74 : (x === 24 ? 1.12 : 1);
+      buf[y][x] = y > 39 ? shadeHex(capeColor, 0.6 * fold) : shadeHex(capeColor, fold);
+    }
+  }
+  fillEllipse(buf, 13, 28, 6, 5, shadeHex(armorColor, 1.15));
+  fillEllipse(buf, 35, 28, 6, 5, shadeHex(armorColor, 0.85));
+  for (let y = 23; y <= 34; y++) {
+    for (let x = 17; x <= 31; x++) buf[y][x] = y % 3 === 0 ? shadeHex(armorColor, 0.75) : armorColor;
+  }
+  fillEllipse(buf, 24, 16, 10.5, 10, armorColor);
+  for (let y = 7; y <= 25; y++) {
+    buf[y][23] = shadeHex(armorColor, 1.35);
+    buf[y][24] = shadeHex(armorColor, 1.2);
+  }
+  for (let x = 16; x <= 32; x++) buf[24][x] = shadeHex(armorColor, 0.55);
+  addOutline(buf, '#0b0a10');
+  ctx.clearRect(0, 0, 48, 48);
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (buf[y][x]) { ctx.fillStyle = buf[y][x]; ctx.fillRect(x, y, 1, 1); }
+}
+function drawSwordSprite(weaponId) {
+  const canvas = document.getElementById('swordCanvas'), ctx = canvas.getContext('2d'), buf = createPixelBuffer(32);
+  const paintBlade = (len, colorMain, colorEdge, curveFactor = 0, thick = 1) => {
+    for (let i = 0; i < len; i++) {
+      const curve = curveFactor ? Math.floor((i * i) / curveFactor) : 0;
+      const bx = 4 + i + curve, by = 27 - i;
+      for (let t = 0; t <= thick; t++) if (buf[by - t]?.[bx] !== undefined) buf[by - t][bx] = t === 0 ? colorMain : colorEdge;
+      if (i === len - 1 && buf[by - 1]?.[bx + 1] !== undefined) buf[by - 1][bx + 1] = '#ffffff';
+    }
+  };
+  if (weaponId === 'two_hand_sword') paintBlade(22, '#c8d6e5', '#ffffff', 0, 2);
+  else if (weaponId === 'cave_blade') paintBlade(19, '#6c7c8e', '#b6c6d8', 0, 2);
+  else if (weaponId === 'shadow_blade') paintBlade(21, '#b57be6', '#f2dcff', 46, 1);
+  else paintBlade(16, '#cfd9e3', '#ffffff', 0, 1);
+  addOutline(buf, '#0c0b12');
+  ctx.clearRect(0, 0, 32, 32);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (buf[y][x]) { ctx.fillStyle = buf[y][x]; ctx.fillRect(x, y, 1, 1); }
+}
+function getSpriteKey(name) {
+  if (!name) return 'slime';
+  if (name.includes('슬라임')) return 'slime';
+  if (name.includes('왕 고블린')) return 'goblin_king';
+  if (name.includes('고블린')) return 'goblin';
+  if (name.includes('늑대')) return 'wolf';
+  if (name.includes('박쥐')) return 'bat';
+  if (name.includes('버섯')) return 'mushroom';
+  if (name.includes('트롤')) return 'troll';
+  if (name.includes('해골') || name.includes('수도사') || name.includes('석상')) return 'skeleton';
+  if (name.includes('흑마법사')) return 'warlock';
+  if (name.includes('드래곤') || name.includes('화염룡')) return 'dragon';
+  return 'goblin';
+}
+function drawEnemyCanvasSprite(key) {
+  const canvas = document.getElementById('enemyCanvas'), ctx = canvas.getContext('2d'), buf = createPixelBuffer(48);
+  fillEllipse(buf, 24, 42, 14, 3.5, '#09090d');
+  if (key === 'slime') {
+    fillEllipse(buf, 24, 31, 15, 11, '#36c2b8'); fillEllipse(buf, 18, 25, 4, 2.5, '#b8fff8');
+    buf[30][18] = buf[31][18] = buf[30][30] = buf[31][30] = '#102226';
+  } else if (key === 'goblin' || key === 'goblin_king') {
+    fillEllipse(buf, 24, 33, 10, 9, '#4c7a38'); fillEllipse(buf, 24, 21, 9, 8, '#669c4b');
+    fillEllipse(buf, 12, 21, 5, 2.5, '#588740'); fillEllipse(buf, 36, 21, 5, 2.5, '#588740');
+    buf[20][20] = buf[21][20] = buf[20][28] = buf[21][28] = '#ffe066';
+    if (key === 'goblin_king') { for (let x = 16; x <= 32; x += 4) for (let y = 9; y <= 14; y++) buf[y][x] = '#f2c94c'; buf[12][24] = '#e04848'; }
+  } else if (key === 'dragon') {
+    fillEllipse(buf, 24, 29, 13, 12, '#9e2b25'); fillEllipse(buf, 24, 18, 9, 7, '#c93b2b');
+    for (let i = 0; i < 8; i++) { buf[13-i][15-Math.floor(i*0.5)] = '#f2d08a'; buf[13-i][33+Math.floor(i*0.5)] = '#f2d08a'; }
+    buf[18][20] = buf[18][21] = buf[18][27] = buf[18][28] = '#ffd447';
+  } else {
+    const base = key === 'warlock' ? '#5d3582' : key === 'skeleton' ? '#d9d3c7' : '#5f6b7a';
+    fillEllipse(buf, 24, 29, 12, 11, base); fillEllipse(buf, 24, 19, 8.5, 7.5, shadeHex(base, 1.15));
+    buf[19][20] = buf[19][21] = buf[19][27] = buf[19][28] = '#ff5e6c';
+  }
+  addOutline(buf, '#0c0b12');
+  ctx.clearRect(0, 0, 48, 48);
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (buf[y][x]) { ctx.fillStyle = buf[y][x]; ctx.fillRect(x, y, 1, 1); }
+}
+function setEnemySprite(key) {
+  const canvas = document.getElementById('enemyCanvas'), img = document.getElementById('enemyImg');
+  drawEnemyCanvasSprite(key);
+  const probe = new Image();
+  probe.onload = () => { img.src = probe.src; img.style.display = 'block'; canvas.style.display = 'none'; };
+  probe.onerror = () => { img.style.display = 'none'; canvas.style.display = 'block'; };
+  probe.src = `sprites/${key}.png`;
+}
+function playSwordAndSlash(isHeavy = false) {
+  sfxSlash(isHeavy);
+  const sword = document.getElementById('swordCanvas'), slash = document.getElementById('slashFx');
+  sword.classList.remove('swing'); slash.classList.remove('play', 'heavy-mode');
+  if (isHeavy) slash.classList.add('heavy-mode');
+  void sword.offsetWidth;
+  sword.classList.add('swing'); slash.classList.add('play');
+  setTimeout(() => { sword.classList.remove('swing'); slash.classList.remove('play', 'heavy-mode'); }, 360);
+}
+function triggerAnim(target, cls) {
+  const el = target === 'hero'
+    ? document.getElementById('heroCanvas')
+    : (document.getElementById('enemyImg').style.display !== 'none' ? document.getElementById('enemyImg') : document.getElementById('enemyCanvas'));
+  el.classList.remove('hero-lunge', 'enemy-lunge', 'hit-shake'); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove('hero-lunge', 'enemy-lunge', 'hit-shake'), 220);
+}
+function flashScreen(type) {
+  const f = document.getElementById('flashOverlay');
+  f.classList.remove('red', 'gold', 'blue', 'green'); void f.offsetWidth; f.classList.add(type);
+  setTimeout(() => f.classList.remove('red', 'gold', 'blue', 'green'), 160);
+}
+function spawnFloatText(text, cls, yPct) {
+  const stage = document.getElementById('stage'), el = document.createElement('div');
+  el.className = `float-text ${cls}`; el.textContent = text; el.style.top = `${yPct}%`;
+  stage.appendChild(el); setTimeout(() => el.remove(), 860);
+}
+function setBanner(text, cls = '') {
+  const el = document.getElementById('statusBanner');
+  el.textContent = text; el.className = 'status-banner' + (cls ? ' ' + cls : '');
+}
+
+const ITEMS = {
+  short_sword: { id: 'short_sword', icon: '🗡️', name: '쇼트소드', type: 'weapon', atk: 8, def: 0, sellPrice: 15, desc: '공격 +8' },
+  leather_armor: { id: 'leather_armor', icon: '🦺', name: '래더아머', type: 'armor', atk: 0, def: 2, sellPrice: 15, desc: '방어 +2' },
+  two_hand_sword: { id: 'two_hand_sword', icon: '⚔️', name: '투핸드 소드', type: 'weapon', atk: 18, def: 0, rare: true, sellPrice: 40, desc: '[레어] 공격 +18' },
+  chain_armor: { id: 'chain_armor', icon: '⛓️', name: '체인아머', type: 'armor', atk: 0, def: 6, rare: true, sellPrice: 40, desc: '[레어] 방어 +6' },
+  cave_blade: { id: 'cave_blade', icon: '🪓', name: '흑철 대검', type: 'weapon', atk: 27, def: 0, rare: true, sellPrice: 60, desc: '[레어] 공격 +27' },
+  iron_plate: { id: 'iron_plate', icon: '🛡️', name: '강철 흉갑', type: 'armor', atk: 0, def: 10, rare: true, sellPrice: 60, desc: '[레어] 방어 +10' },
+  shadow_blade: { id: 'shadow_blade', icon: '🌑', name: '그림자 송곳니', type: 'weapon', atk: 36, def: 0, rare: true, sellPrice: 85, desc: '[레어] 공격 +36' },
+  knight_mail: { id: 'knight_mail', icon: '🏰', name: '수호기사의 갑주', type: 'armor', atk: 0, def: 14, rare: true, sellPrice: 85, desc: '[레어] 방어 +14' }
+};
+
+const CHAPTERS = [
+  {
+    name: '1장: 어두운 숲',
+    mobs: [
+      { name: '숲 슬라임', hp: 46, atk: 11, def: 2, gold: [8, 14] },
+      { name: '숲 고블린', hp: 54, atk: 13, def: 3, gold: [10, 17] },
+      { name: '굶주린 늑대', hp: 58, atk: 14, def: 3, gold: [11, 19] }
+    ],
+    boss: { name: '왕 고블린', hp: 125, atk: 20, def: 5, gold: [40, 60], drops: ['two_hand_sword', 'chain_armor'] },
+    shop: [
+      { id: 'two_hand_sword', price: 75 }, { id: 'chain_armor', price: 75 }
+    ]
+  },
+  {
+    name: '2장: 음산한 동굴',
+    mobs: [
+      { name: '동굴 박쥐 무리', hp: 82, atk: 21, def: 5, gold: [15, 25] },
+      { name: '코볼트 광부', hp: 92, atk: 23, def: 6, gold: [16, 26] },
+      { name: '독버섯 정령', hp: 88, atk: 24, def: 6, gold: [16, 26] }
+    ],
+    boss: { name: '트롤', hp: 195, atk: 30, def: 9, gold: [65, 90], drops: ['cave_blade', 'iron_plate'] },
+    shop: [
+      { id: 'cave_blade', price: 110 }, { id: 'iron_plate', price: 110 }
+    ]
+  },
+  {
+    name: '3장: 저주받은 던전',
+    mobs: [
+      { name: '해골 병사', hp: 128, atk: 30, def: 8, gold: [22, 34] },
+      { name: '타락한 수도사', hp: 120, atk: 32, def: 7, gold: [24, 38] },
+      { name: '석상 파수꾼', hp: 142, atk: 31, def: 10, gold: [25, 40] }
+    ],
+    boss: { name: '흑마법사', hp: 275, atk: 40, def: 12, gold: [95, 130], drops: ['shadow_blade', 'knight_mail'] },
+    shop: [
+      { id: 'shadow_blade', price: 150 }, { id: 'knight_mail', price: 150 }
+    ]
+  },
+  {
+    name: '4장: 드래곤의 둥지',
+    mobs: [
+      { name: '새끼 화염룡', hp: 175, atk: 40, def: 11, gold: [35, 50] },
+      { name: '드래곤 광신도', hp: 165, atk: 42, def: 11, gold: [35, 55] }
+    ],
+    boss: { name: '고대 드래곤', hp: 380, atk: 50, def: 15, gold: [200, 300], drops: [] },
+    shop: []
+  }
+];
+
+let state, shopTab = 'buy', turnBusy = false;
+
+function rand(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function getAtk() { return state.baseAtk + (state.equipped.weapon ? ITEMS[state.equipped.weapon].atk : 0); }
+function getDef() { return state.baseDef + (state.equipped.armor ? ITEMS[state.equipped.armor].def : 0); }
+function hasItemOrEquipped(id) {
+  return state.equipped.weapon === id || state.equipped.armor === id || state.inventory.some(e => e.id === id);
+}
+function addItem(id, qty = 1) {
+  state.inventory.push({ id, qty });
+}
+function closeSheets() {
+  document.getElementById('invSheet').classList.remove('open');
+  document.getElementById('shopSheet').classList.remove('open');
+  document.getElementById('deckSheet').classList.remove('open');
+}
+
+function drawHand() {
+  if (state.hand.length) {
+    state.discard.push(...state.hand);
+    state.hand = [];
+  }
+  while (state.hand.length < 3) {
+    if (state.deck.length === 0) {
+      if (state.discard.length === 0) break;
+      state.deck = shuffle(state.discard.splice(0));
+    }
+    state.hand.push(state.deck.pop());
+  }
+}
+
+function resetGame() {
+  turnBusy = false;
+  state = {
+    hp: 65, maxHp: 65, baseAtk: 5, baseDef: 1, gold: 20,
+    chapter: 0, progress: 0,
+    equipped: { weapon: 'short_sword', armor: 'leather_armor' },
+    inventory: [],
+    deck: shuffle(buildBaseDeck()),
+    discard: [],
+    hand: [],
+    enemy: null, mode: 'explore', lastLoot: null
+  };
+  closeSheets();
+  setBanner('탐색을 눌러 모험을 시작하세요');
+  render();
+}
+
+function explore() {
+  if (state.mode !== 'explore') return;
+  const ch = CHAPTERS[state.chapter];
+  const src = state.progress >= 3 ? ch.boss : ch.mobs[rand(0, ch.mobs.length - 1)];
+  state.enemy = { ...src, maxHp: src.hp, isBoss: state.progress >= 3 };
+  state.mode = 'combat';
+  state.deck = shuffle(buildBaseDeck());
+  state.discard = [];
+  state.hand = [];
+  turnBusy = false;
+  drawHand();
+  setEnemySprite(getSpriteKey(state.enemy.name));
+  setBanner(`${state.enemy.name} 등장! 카드 1장을 선택하세요`, 'good');
+  render();
+}
+
+function playCard(handIndex) {
+  if (state.mode !== 'combat' || !state.enemy || turnBusy) return;
+  const cardId = state.hand[handIndex];
+  if (!cardId) return;
+
+  turnBusy = true;
+  state.discard.push(...state.hand);
+  state.hand = [];
+
+  const e = state.enemy;
+  let guardActive = false;
+  let dodgeActive = false;
+
+  if (cardId === 'atk' || cardId === 'heavy') {
+    const isHeavy = cardId === 'heavy';
+    let dmg = Math.max(5, getAtk() - e.def);
+    if (isHeavy) dmg = Math.round(dmg * 1.8);
+    triggerAnim('hero', 'hero-lunge');
+    playSwordAndSlash(isHeavy);
+    triggerAnim('enemy', 'hit-shake');
+    if (isHeavy) {
+      flashScreen('gold');
+      spawnFloatText(`강공! -${dmg}`, 'heavy', 28);
+      setBanner(`강공격! ${e.name}에게 ${dmg} 피해`, 'rare');
+    } else {
+      sfxHit(true);
+      spawnFloatText(`-${dmg}`, 'dmg', 28);
+      setBanner(`공격! ${e.name}에게 ${dmg} 피해`, 'good');
+    }
+    e.hp = Math.max(0, e.hp - dmg);
+    render();
+    if (e.hp <= 0) {
+      setTimeout(() => { turnBusy = false; winCombat(); }, 380);
+      return;
+    }
+  } else if (cardId === 'def') {
+    guardActive = true;
+    sfxGuard();
+    flashScreen('blue');
+    spawnFloatText('방어 태세', 'guard', 62);
+    setBanner('방어! 적 공격의 1/5만 받습니다', '');
+    render();
+  } else if (cardId === 'dodge') {
+    dodgeActive = true;
+    sfxGuard();
+    spawnFloatText('회피 준비', 'dodge', 62);
+    setBanner('회피! 이번 턴 적 공격을 피합니다', 'good');
+    render();
+  } else if (cardId === 'potion') {
+    const before = state.hp;
+    state.hp = state.maxHp;
+    const healed = state.hp - before;
+    flashScreen('green');
+    playHeavyImpact(280, 520, 0.16, 0.14, 0, 600);
+    spawnFloatText('완전 회복!', 'heal', 62);
+    setBanner(`물약 카드 사용! 체력 완전 회복 (+${healed} HP)`, 'good');
+    render();
+  }
+
+  setTimeout(() => {
+    if (state.mode !== 'combat' || !state.enemy) { turnBusy = false; return; }
+    const rawDmg = Math.max(5, e.atk - getDef());
+    triggerAnim('enemy', 'enemy-lunge');
+
+    if (dodgeActive) {
+      spawnFloatText('MISS!', 'dodge', 66);
+      setBanner(`${e.name}의 공격을 완벽히 회피했습니다!`, 'good');
+    } else {
+      const finalDmg = guardActive ? Math.max(1, Math.round(rawDmg / 5)) : rawDmg;
+      sfxHit(false);
+      flashScreen(guardActive ? 'blue' : 'red');
+      triggerAnim('hero', 'hit-shake');
+      spawnFloatText(guardActive ? `막음 -${finalDmg}` : `-${finalDmg}`, guardActive ? 'guard' : 'enemy-dmg', 66);
+      setBanner(
+        guardActive
+          ? `방어 성공! ${e.name} 공격 → 내 HP -${finalDmg} (1/5 피해)`
+          : `${e.name} 공격! 내 HP -${finalDmg}`,
+        guardActive ? '' : 'danger'
+      );
+      state.hp = Math.max(0, state.hp - finalDmg);
+      if (state.hp <= 0) {
+        state.mode = 'dead';
+        turnBusy = false;
+        setBanner('쓰러졌습니다. 리셋으로 재도전하세요', 'danger');
+        render();
+        return;
+      }
+    }
+
+    drawHand();
+    turnBusy = false;
+    render();
+  }, 520);
+}
+
+function winCombat() {
+  sfxVictory();
+  const e = state.enemy, goldEarned = rand(e.gold[0], e.gold[1]);
+  state.gold += goldEarned; state.lastLoot = null;
+  state.hand = [];
+  if (e.isBoss) {
+    if (e.drops?.length) { const dropId = e.drops[rand(0, e.drops.length - 1)]; addItem(dropId, 1); state.lastLoot = dropId; }
+    state.enemy = null;
+    if (state.chapter === CHAPTERS.length - 1) { state.mode = 'clear'; setBanner(`연대기 완수! (+${goldEarned}G)`, 'rare'); }
+    else {
+      state.mode = 'shop'; state.maxHp += 15; state.hp = Math.min(state.maxHp, state.hp + 20);
+      setBanner(`보스 처치! +${goldEarned}G${state.lastLoot ? ` · ${ITEMS[state.lastLoot].name} 무료 루팅` : ''}`, 'rare');
+      shopTab = 'buy'; openShop();
+    }
+  } else {
+    state.progress++; state.enemy = null; state.mode = 'explore';
+    setBanner(`${e.name} 처치! +${goldEarned}G`, 'good');
+  }
+  render();
+}
+
+function openInventory() { closeSheets(); document.getElementById('invSheet').classList.add('open'); renderInventory(); }
+function renderInventory() {
+  const list = document.getElementById('invList'); list.innerHTML = '';
+  if (!state.inventory.length) { list.innerHTML = '<div style="color:var(--muted);font-size:12px;">가방이 비어 있습니다.</div>'; return; }
+  state.inventory.forEach((entry, idx) => {
+    const item = ITEMS[entry.id], row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div>${item.icon} <b>${item.name}</b><div style="color:var(--muted);font-size:11px;">${item.desc}</div></div>`;
+    const btn = document.createElement('button');
+    btn.textContent = '장착';
+    btn.onclick = () => equipItem(idx);
+    row.appendChild(btn); list.appendChild(row);
+  });
+}
+function equipItem(idx) {
+  const entry = state.inventory[idx], item = ITEMS[entry.id], prevId = state.equipped[item.type];
+  state.equipped[item.type] = item.id; state.inventory.splice(idx, 1);
+  if (prevId) state.inventory.push({ id: prevId, qty: 1 });
+  setBanner(`${item.name} 장착 완료`, 'rare'); renderInventory(); render();
+}
+
+function openDeckSheet() { closeSheets(); document.getElementById('deckSheet').classList.add('open'); renderDeckSheet(); }
+function renderDeckSheet() {
+  const box = document.getElementById('deckContent');
+  const pool = state.mode === 'combat' ? state.deck : buildBaseDeck();
+  const counts = { atk: 0, def: 0, heavy: 0, dodge: 0, potion: 0 };
+  pool.forEach(id => { if (counts[id] !== undefined) counts[id]++; });
+
+  box.innerHTML = `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+      ${state.mode === 'combat'
+        ? `남은 덱: <b>${state.deck.length}장</b> · 손패: <b>${state.hand.length}장</b> · 버림: <b>${state.discard.length}장</b>`
+        : `기본 덱 구성: <b>총 12장</b> (전투 시 셔플)`}
+    </div>
+    <div class="deck-summary">
+      <div class="deck-box"><span>⚔️ 공격</span><strong>${counts.atk}장</strong></div>
+      <div class="deck-box"><span>🛡️ 방어</span><strong>${counts.def}장</strong></div>
+      <div class="deck-box"><span>💥 강공격</span><strong>${counts.heavy}장</strong></div>
+      <div class="deck-box"><span>💨 회피</span><strong>${counts.dodge}장</strong></div>
+      <div class="deck-box" style="grid-column:span 2;"><span>🧪 물약 (완전 회복)</span><strong>${counts.potion}장</strong></div>
+    </div>
+    <div class="deck-chips">
+      ${pool.map(id => `<span class="deck-chip">${CARD_DEFS[id].icon} ${CARD_DEFS[id].name}</span>`).join('')}
+    </div>
+  `;
+}
+
+function openShop() { closeSheets(); document.getElementById('shopSheet').classList.add('open'); renderShop(); }
+function setShopTab(tab) {
+  shopTab = tab;
+  document.getElementById('tabBuy').classList.toggle('active', tab === 'buy');
+  document.getElementById('tabSell').classList.toggle('active', tab === 'sell');
+  renderShop();
+}
+function renderShop() {
+  document.getElementById('shopGoldText').textContent = `${state.gold}G`;
+  const banner = document.getElementById('shopLootBanner');
+  if (state.lastLoot && ITEMS[state.lastLoot]) {
+    const loot = ITEMS[state.lastLoot];
+    banner.style.display = 'block';
+    banner.innerHTML = `🎁 보스 무료 루팅: <b>${loot.icon} ${loot.name}</b> — 가방에서 장착하거나 판매 탭에서 팔 수 있습니다.`;
+  } else banner.style.display = 'none';
+
+  const list = document.getElementById('shopList'); list.innerHTML = '';
+  if (shopTab === 'buy') {
+    CHAPTERS[state.chapter].shop.forEach(offer => {
+      const item = ITEMS[offer.id], owned = hasItemOrEquipped(offer.id);
+      const row = document.createElement('div'); row.className = 'item-row';
+      row.innerHTML = `<div>${item.icon} <b>${item.name}</b>${owned ? ' <span style="color:var(--rare);font-weight:700;">(보유중)</span>' : ''}<div style="color:var(--muted);font-size:11px;">${item.desc}</div></div>`;
+      const btn = document.createElement('button'); btn.textContent = `${offer.price}G`; btn.disabled = state.gold < offer.price;
+      btn.onclick = () => { state.gold -= offer.price; addItem(offer.id, 1); setBanner(`${item.name} 구매 (-${offer.price}G)`, 'good'); renderShop(); render(); };
+      row.appendChild(btn); list.appendChild(row);
+    });
+  } else {
+    if (!state.inventory.length) { list.innerHTML = '<div style="color:var(--muted);font-size:12px;">판매할 아이템이 없습니다.</div>'; return; }
+    state.inventory.forEach((entry, idx) => {
+      const item = ITEMS[entry.id], price = item.sellPrice || 10;
+      const row = document.createElement('div'); row.className = 'item-row';
+      row.innerHTML = `<div>${item.icon} <b>${item.name}</b><div style="color:var(--muted);font-size:11px;">판매가 ${price}G</div></div>`;
+      const btn = document.createElement('button'); btn.textContent = `+${price}G 판매`;
+      btn.onclick = () => { state.gold += price; state.inventory.splice(idx,1); setBanner(`${item.name} 판매 (+${price}G)`, 'good'); renderShop(); render(); };
+      row.appendChild(btn); list.appendChild(row);
+    });
+  }
+}
+function nextChapter() {
+  closeSheets();
+  state.chapter++; state.progress = 0; state.lastLoot = null; state.mode = 'explore';
+  setBanner(`${CHAPTERS[state.chapter].name} 시작!`); render();
+}
+
+function render() {
+  const ch = CHAPTERS[state.chapter];
+  document.getElementById('chapterInfo').textContent = `${ch.name} (${Math.min(state.progress, 3)}/3${state.progress >= 3 ? ' BOSS' : ''})`;
+  const w = ITEMS[state.equipped.weapon], a = ITEMS[state.equipped.armor];
+  drawHeroBackSprite(state.equipped.armor); drawSwordSprite(state.equipped.weapon);
+
+  document.getElementById('statsBar').innerHTML = `
+    <div><span>공격</span><strong>${getAtk()}</strong></div>
+    <div><span>방어</span><strong>${getDef()}</strong></div>
+    <div><span>골드</span><strong style="color:var(--gold)">${state.gold}G</strong></div>
+    <div><span>덱/버림</span><strong>${state.deck.length}/${state.discard.length}</strong></div>
+  `;
+  document.getElementById('equipBar').innerHTML = `
+    <div>무기: <b>${w.icon} ${w.name}</b></div>
+    <div>방어구: <b>${a.icon} ${a.name}</b></div>
+  `;
+
+  const pPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+  const pFill = document.getElementById('playerHpFill');
+  pFill.style.width = `${pPct}%`;
+  pFill.className = 'hp-bar-fill player' + (pPct <= 30 ? ' low' : pPct <= 60 ? ' mid' : '');
+  document.getElementById('playerHpText').textContent = `${state.hp} / ${state.maxHp}`;
+
+  const enemyHud = document.getElementById('enemyHud'), enemySlot = document.getElementById('enemySlot');
+  if (state.mode === 'combat' && state.enemy) {
+    enemyHud.classList.add('active'); enemySlot.style.visibility = 'visible';
+    document.getElementById('enemyName').textContent = state.enemy.name;
+    document.getElementById('bossTag').style.display = state.enemy.isBoss ? 'inline-block' : 'none';
+    document.getElementById('enemyMeta').textContent = `공${state.enemy.atk} 방${state.enemy.def}`;
+    const pct = Math.max(0, Math.min(100, (state.enemy.hp / state.enemy.maxHp) * 100));
+    document.getElementById('enemyHpFill').style.width = `${pct}%`;
+    document.getElementById('enemyHpText').textContent = `${state.enemy.hp} / ${state.enemy.maxHp}`;
+  } else {
+    enemyHud.classList.remove('active'); enemySlot.style.visibility = 'hidden';
+  }
+
+  const tray = document.getElementById('cardTray');
+  tray.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const btn = document.createElement('button');
+    if (state.mode === 'combat' && state.hand[i]) {
+      const def = CARD_DEFS[state.hand[i]];
+      btn.className = `card-btn ${def.cls}`;
+      btn.disabled = turnBusy;
+      btn.innerHTML = `<span class="c-icon">${def.icon}</span><span class="c-name">${def.name}</span><span class="c-desc">${def.desc}</span>`;
+      btn.onclick = () => playCard(i);
+    } else {
+      btn.className = 'card-btn empty';
+      btn.disabled = true;
+      btn.innerHTML = `<span class="c-desc">${state.mode === 'combat' ? '처리 중' : '카드 슬롯'}</span>`;
+    }
+    tray.appendChild(btn);
+  }
+
+  const slot1 = document.getElementById('slot1Btn');
+  const slot2 = document.getElementById('slot2Btn');
+
+  if (state.mode === 'shop') {
+    slot1.className = 'act-btn next-ch';
+    slot1.disabled = false;
+    slot1.textContent = '다음 장';
+    slot1.onclick = nextChapter;
+
+    slot2.className = 'act-btn primary';
+    slot2.disabled = false;
+    slot2.textContent = '🛒 상점';
+    slot2.onclick = () => { shopTab = 'buy'; openShop(); };
+  } else if (state.mode === 'explore') {
+    slot1.className = 'act-btn primary';
+    slot1.disabled = false;
+    slot1.textContent = state.progress >= 3 ? '보스전' : '탐색';
+    slot1.onclick = explore;
+
+    slot2.className = 'act-btn';
+    slot2.disabled = true;
+    slot2.textContent = '🛒 상점';
+    slot2.onclick = null;
+  } else {
+    slot1.className = 'act-btn';
+    slot1.disabled = true;
+    slot1.textContent = state.mode === 'combat' ? '전투 중' : (state.mode === 'clear' ? '클리어' : '패배');
+    slot1.onclick = null;
+
+    slot2.className = 'act-btn';
+    slot2.disabled = true;
+    slot2.textContent = '🛒 상점';
+    slot2.onclick = null;
+  }
+
+  document.getElementById('deckBtn').textContent = state.mode === 'combat' ? `📚 ${state.deck.length}` : '📚 덱';
+}
+
+resetGame();
+</script>
+</body>
+</html>
